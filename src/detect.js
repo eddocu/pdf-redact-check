@@ -63,6 +63,8 @@ export const DEFAULT_OPTIONS = Object.freeze({
   includeText: false,
   /** Stop after this many pages (per document). */
   maxPages: Infinity,
+  /** analyzePage only: list each redaction-like box's rectangle in stats.redactionLikeBoxRects. */
+  listBoxes: false,
 });
 
 // ---------------------------------------------------------------- geometry
@@ -152,6 +154,9 @@ const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 const closeColors = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])) <= 0.12;
 const hex = (c) => (c ? "#" + c.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("") : null);
 const WHITE = [1, 1, 1];
+// Solid-area test: a grid over the glyph's cell, the share of it that must be dark, and how far the
+// darkest and lightest of those points may differ in luma.
+const SOLID_ROWS = 7, SOLID_COLS = 9, SOLID_SHARE = 0.95, SOLID_SPREAD = 0.15;
 
 // ---------------------------------------------------------------- images
 
@@ -501,8 +506,18 @@ export async function analyzePage(page, options = {}) {
       const [sx, sy, ex, ey] = vertical
         ? [st.x, st.y - xBefore, st.x, st.y - xBefore - (adv || fontSize)]
         : [st.x + xBefore * hScale, st.y + st.rise, st.x + (xBefore + (adv || fontSize * 0.5)) * hScale, st.y + st.rise];
+      // The glyph's cell as an origin and two edge vectors in page space, for the solid-area test.
+      const frame = vertical
+        ? (() => {
+            const ax = st.x - fontSize * 0.5, ay = st.y - xBefore, h = adv || fontSize;
+            return [ax * m[0] + ay * m[2] + m[4], ax * m[1] + ay * m[3] + m[5], -h * m[2], -h * m[3], fontSize * m[0], fontSize * m[1]];
+          })()
+        : (() => {
+            const w = (adv || fontSize * 0.5) * hScale, up = 0.7 * fontSize * dir;
+            return [sx * m[0] + sy * m[2] + m[4], sx * m[1] + sy * m[3] + m[5], w * m[0], w * m[1], up * m[2], up * m[3]];
+          })();
       glyphs.push({
-        seq: ++seq, ch, pts, bbox: bboxOf(corners), color, invisible, annot: st.annot, em, spaceBefore,
+        seq: ++seq, ch, pts, bbox: bboxOf(corners), frame, color, invisible, annot: st.annot, em, spaceBefore,
         ox: sx * m[0] + sy * m[2] + m[4], oy: sx * m[1] + sy * m[3] + m[5],
         ex: ex * m[0] + ey * m[2] + m[4], ey: ex * m[1] + ey * m[3] + m[5],
       });
@@ -726,6 +741,26 @@ export async function analyzePage(page, options = {}) {
   };
 
   const isDark = (c) => c && luma(c) <= opt.darkLuma;
+  /**
+   * Whether an item is solid and evenly dark over the glyph's whole cell. Pictures are dark at a few points
+   * for many reasons (scanned type, barcodes, rules, photos); a blacked-out area is dark everywhere.
+   */
+  const solidDark = (it, g) => {
+    const [px, py, ax, ay, bx, by] = g.frame;
+    let dark = 0, lo = 1, hi = 0;
+    for (let i = 0; i < SOLID_ROWS; i++) {
+      for (let j = 0; j < SOLID_COLS; j++) {
+        const a = 0.05 + (0.9 * j) / (SOLID_COLS - 1), b = 0.05 + (0.9 * i) / (SOLID_ROWS - 1);
+        const c = probe(it, px + a * ax + b * bx, py + a * ay + b * by);
+        if (!isDark(c)) continue;
+        dark++;
+        const l = luma(c);
+        if (l < lo) lo = l;
+        if (l > hi) hi = l;
+      }
+    }
+    return dark >= SOLID_SHARE * SOLID_ROWS * SOLID_COLS && hi - lo <= SOLID_SPREAD;
+  };
   const hiddenGlyphs = [];
   for (const g of glyphs) {
     const n = g.pts.length / 2;
@@ -783,6 +818,9 @@ export async function analyzePage(page, options = {}) {
       for (const [k, v] of tally) if (v > bestN) { best = k; bestN = v; }
       const [cls, idStr] = best.split("|");
       const it = items[+idStr];
+      // Pictures, and anything behind invisible or same-coloured text, must be a solid dark area.
+      const picture = it.type === "image" || it.type === "mask";
+      if ((picture || cls === "dark-invisible" || cls === "dark-same") && cls !== "redact" && cls !== "light-cover" && !solidDark(it, g)) continue;
       let kind;
       if (cls === "redact") kind = KINDS.REDACT;
       else if (cls === "light-cover") kind = KINDS.LIGHT_BOX;
@@ -835,17 +873,53 @@ export async function analyzePage(page, options = {}) {
 }
 
 /** Count dark, opaque, text-line-sized rectangles with no visible text on top: what redaction tools leave. */
+/** Share of a grid over the item's box that its clipping paths leave visible. */
+function paintedShare(it) {
+  let inside = 0;
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j < 6; j++) {
+      const x = it.bbox[0] + ((j + 0.5) / 6) * (it.bbox[2] - it.bbox[0]);
+      const y = it.bbox[1] + ((i + 0.5) / 6) * (it.bbox[3] - it.bbox[1]);
+      if (it.clip.every((c) => inBox(c.bbox, x, y) && inPolys(c.polys, c.evenOdd, x, y))) inside++;
+    }
+  }
+  return inside / 36;
+}
+
+function touchesDesign(box, items, opt) {
+  const [x0, y0, x1, y1] = box.bbox;
+  const h = y1 - y0;
+  for (const d of items) {
+    if (d === box || d.annot !== null || (d.type !== "fill" && d.type !== "stroke")) continue;
+    if (!d.color || luma(d.color) > opt.darkLuma) continue;
+    const b = d.bbox;
+    if (b[0] > x1 + 1 || b[2] < x0 - 1 || b[1] > y1 + 1 || b[3] < y0 - 1) continue;
+    const sameLine = d.type === "fill" && Math.abs(b[1] - y0) <= 1 && Math.abs(b[3] - b[1] - h) <= 1;
+    if (!sameLine) return true;
+  }
+  return false;
+}
+
 function countRedactionLikeBoxes(items, stats, opt, page) {
   const view = page.view ?? [0, 0, 612, 792];
   const pageArea = Math.abs((view[2] - view[0]) * (view[3] - view[1])) || 612 * 792;
   for (const it of items) {
     if (it.type === "fill" && it.annot !== null && it.color && luma(it.color) <= opt.darkLuma) stats.darkAnnotations++;
     if (it.type !== "fill" || !it.rect || it.annot !== null || it.textOnTop) continue;
-    if (it.clip.some((c) => c.bbox[0] > it.bbox[2] || c.bbox[2] < it.bbox[0] || c.bbox[1] > it.bbox[3] || c.bbox[3] < it.bbox[1])) continue;
     if (!it.color || luma(it.color) > opt.darkLuma) continue;
     const w = it.bbox[2] - it.bbox[0], h = it.bbox[3] - it.bbox[1];
     const thin = Math.min(w, h), long = Math.max(w, h);
-    if (thin >= 5 && thin <= 80 && long >= 10 && (w * h) / pageArea < 0.5) stats.redactionLikeBoxes++;
+    // Shaped like a blacked-out word or line: not a filled checkbox (square), not a page-sized panel.
+    if (!(thin >= 5 && thin <= 80 && long >= 10 && long >= 1.5 * thin && (w * h) / pageArea < 0.5)) continue;
+    // Actually painted: a rectangle clipped to a signature, seal or scanned drawing is not a box.
+    if (it.clip.length && paintedShare(it) < 0.9) continue;
+    // Free-standing: a form's heading tab or frame touches its rules and bars. Another box of the same
+    // height on the same line is fine (two blacked-out words side by side).
+    if (touchesDesign(it, items, opt)) continue;
+    {
+      stats.redactionLikeBoxes++;
+      if (opt.listBoxes) (stats.redactionLikeBoxRects ??= []).push(it.bbox.map((v) => Math.round(v * 10) / 10));
+    }
   }
 }
 

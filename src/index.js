@@ -17,17 +17,16 @@ async function loadPdfjs() {
 }
 
 /**
- * Check one PDF.
+ * Open a PDF with pdf.js, set up for checking (no fonts loaded, no canvas, no network).
  * @param {string | Uint8Array | ArrayBuffer} input  a file path or the file's bytes
- * @param {object} [options]  see DEFAULT_OPTIONS, plus `password`
- * @returns {Promise<{pages: number, pagesChecked: number, findings: object[], stats: object}>}
+ * @returns {Promise<{doc: object, close: () => Promise<void>}>}
  */
-export async function checkPdf(input, options = {}) {
+export async function openPdf(input, { password } = {}) {
   const lib = await loadPdfjs();
   const data = typeof input === "string" ? new Uint8Array(await readFile(input)) : new Uint8Array(input);
   const task = lib.getDocument({
     data,
-    password: options.password,
+    password,
     standardFontDataUrl: asset("standard_fonts"),
     cMapUrl: asset("cmaps"),
     cMapPacked: true,
@@ -41,9 +40,24 @@ export async function checkPdf(input, options = {}) {
     verbosity: 0,
   });
   try {
-    const doc = await task.promise;
+    return { doc: await task.promise, close: () => task.destroy() };
+  } catch (err) {
+    await task.destroy();
+    throw err;
+  }
+}
+
+/**
+ * Check one PDF.
+ * @param {string | Uint8Array | ArrayBuffer} input  a file path or the file's bytes
+ * @param {object} [options]  see DEFAULT_OPTIONS, plus `password`
+ * @returns {Promise<{pages: number, pagesChecked: number, findings: object[], stats: object}>}
+ */
+export async function checkPdf(input, options = {}) {
+  const { doc, close } = await openPdf(input, options);
+  try {
     return await analyzeDocument(doc, options);
   } finally {
-    await task.destroy();
+    await close();
   }
 }

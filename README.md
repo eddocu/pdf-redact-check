@@ -35,6 +35,8 @@ It replays each page's drawing in order, the way a viewer paints it, and checks 
 ends up covered by something opaque and dark drawn after it. It follows transforms, clipping, form
 objects, annotations' appearances, transparency, blend modes and layers that are switched off, so a 30%
 grey highlight, a black frame around a word, a box on a hidden layer or a box clipped elsewhere do not
+count. Pictures are held to a stricter test: a picture hides a character only where it is solid, even
+dark over the character's whole cell, so OCR text over bold scanned type, a barcode or a dark photo does not
 count. Each finding gives the page, the kind, how many characters are hidden and where.
 
 ## Use

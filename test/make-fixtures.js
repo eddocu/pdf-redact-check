@@ -2,6 +2,7 @@
 // test card number), and hides the number a different way. Run `npm run fixtures` to write them to
 // test/fixtures/ so they can be opened in any viewer; the tests build them in memory.
 import { mkdirSync, writeFileSync } from "node:fs";
+import { deflateSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { buildPdf, text, box } from "./pdf-writer.js";
 
@@ -18,6 +19,44 @@ function scan(blackFrom, blackTo) {
   for (let y = 0; y < 40; y++) for (let x = 0; x < 200; x++) data += x >= blackFrom && x < blackTo ? "\x00" : "\xff";
   return { dict: "/Type /XObject /Subtype /Image /Width 200 /Height 40 /ColorSpace /DeviceGray /BitsPerComponent 8", data };
 }
+
+/** Page x ranges of the secret's digits at 12 pt Helvetica (digits 556/1000 em wide, spaces 278). */
+const DIGITS = (() => {
+  const out = [];
+  let x = 140;
+  for (const ch of SECRET_TEXT) {
+    const w = ((ch === " " ? 278 : 556) * 12) / 1000;
+    if (ch !== " ") out.push([x, x + w]);
+    x += w;
+  }
+  return out;
+})();
+
+/** A DeviceGray "scan", 800 x 80 px, placed over x 72-472, y 690-730 (half a point a pixel): `lum(x, y)` in page points, 0..1. */
+function fineScan(lum) {
+  let data = "";
+  for (let py = 0; py < 80; py++) {
+    for (let px = 0; px < 800; px++) data += String.fromCharCode(Math.round(255 * lum(72 + (px + 0.5) / 2, 730 - (py + 0.5) / 2)));
+  }
+  // Compressed: 64 KB of pixels each would otherwise dwarf the readable fixtures.
+  return {
+    dict: "/Type /XObject /Subtype /Image /Width 800 /Height 80 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode",
+    data: deflateSync(Buffer.from(data, "latin1"), { level: 9 }).toString("latin1"),
+  };
+}
+const inDigit = (x, y, inset) => y > 699.4 && y < 709 && DIGITS.some(([a, b]) => x > a + inset && x < b - inset);
+let seed = 7;
+const noise = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+
+/** Pictures only the clean look-alikes use. */
+const CLEAN_XOBJECTS = {
+  // Bold scanned type: each digit is a solid dark block, with the white gaps between letters of real type.
+  ScanBold: fineScan((x, y) => (inDigit(x, y, 0.6) ? 0 : 1)),
+  // A barcode: 6 pt bars, 2 pt gaps, across the whole line.
+  ScanBarcode: fineScan((x) => ((x - 72) % 8 < 6 ? 0 : 1)),
+  // A dark, grainy photo.
+  Photo: fineScan(() => 0.02 + 0.26 * noise()),
+};
 
 const XOBJECTS = {
   ScanBar: scan(32, 96), // black over page x 136-264: right where the number is
@@ -106,11 +145,14 @@ export const CLEAN = [
   { about: "a black box on an optional-content layer that is switched off", content: LABEL + SECRET + "/OC /Off BDC\n" + box(...BOX) + "EMC\n" },
   { about: "a black box clipped away from the text", content: LABEL + SECRET + "q 300 600 100 50 re W n 0 g 136 695 126 18 re f Q\n" },
   { about: "a yellow rectangle annotation over the text", content: LABEL + SECRET, annots: [squareAnnot("1 1 0 rg")] },
+  { about: "a scan of bold type with its invisible OCR layer over the letters", content: "q 400 0 0 40 72 690 cm /ScanBold Do Q\n" + text(72, 700, "Account:", { mode: 3 }) + text(140, 700, SECRET_TEXT, { mode: 3 }) },
+  { about: "a scanned barcode with its invisible OCR layer over the bars", content: "q 400 0 0 40 72 690 cm /ScanBarcode Do Q\n" + text(140, 700, SECRET_TEXT, { mode: 3 }) },
+  { about: "a dark photo laid over a line of text", content: LABEL + SECRET + "q 400 0 0 40 72 690 cm /Photo Do Q\n" },
 ];
 
 export const leakPdf = (fixture) => buildPdf([fixture.page], { xobjects: XOBJECTS });
 export const allLeaksPdf = () => buildPdf(LEAKS.map((f) => f.page), { xobjects: XOBJECTS });
-export const cleanPdf = () => buildPdf(CLEAN, { xobjects: XOBJECTS, hiddenLayer: true });
+export const cleanPdf = () => buildPdf(CLEAN, { xobjects: { ...XOBJECTS, ...CLEAN_XOBJECTS }, hiddenLayer: true });
 export { SECRET_TEXT };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

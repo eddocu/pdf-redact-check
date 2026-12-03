@@ -1,0 +1,252 @@
+{
+  "study": "Fake redactions in US federal court filings",
+  "tool": "pdf-redact-check 0.1.0 (pdf.js 6.5.438)",
+  "sample": {
+    "source": "RECAP archive of PACER filings, Free Law Project (public bucket com-courtlistener-storage)",
+    "frame": "202 federal courts (district, bankruptcy, appellate) present in the archive",
+    "design": "court drawn uniformly; random position among the court's case numbers; first case after it; one random PDF of that case (first 100 files listed); one document per case; files over 40 MB skipped",
+    "seed": 20261204,
+    "documents": 1000,
+    "draws": 1193,
+    "emptyDraws": 193,
+    "maxPagesPerDocument": 150,
+    "manifestSha256": "633c52caae841682ddf6ca30e7ea42e3600b9da2f157223c1b0fbd5711dfacaf"
+  },
+  "definitions": {
+    "boxCandidate": "a document with a redaction annotation, or an opaque dark rectangle that is painted (not clipped to another shape), 5-80 pt on its short side, at least 10 pt and 1.5 times that on its long side, under half the page, with no visible text on top and touching no other dark drawing except a box of the same height on the same line",
+    "blackBoxRedaction": "a box candidate that a person, looking at the rendered page, judged to be a black box where text was removed (study/review.json), or a redaction annotation",
+    "leakingDocument": "a document with at least one finding of kind box-over-text, image-over-text, annotation-over-text, unapplied-redaction, invisible-text-on-dark that hides 4 or more characters"
+  },
+  "documents": {
+    "sampled": 1000,
+    "checked": 996,
+    "couldNotCheck": {
+      "not a PDF": 3,
+      "unreadable": 1
+    },
+    "pages": 10703,
+    "pagesChecked": 9512,
+    "cutAtMaxPages": 4
+  },
+  "redactions": {
+    "documentsWithBoxCandidates": {
+      "k": 14,
+      "n": 996,
+      "rate": 0.0141,
+      "ci95": [
+        0.0084,
+        0.0235
+      ]
+    },
+    "boxCandidates": 29,
+    "candidatesByReview": {
+      "form": 12,
+      "graphics": 1,
+      "redaction": 1
+    },
+    "documentsWithBlackBoxRedactions": {
+      "k": 1,
+      "n": 996,
+      "rate": 0.001,
+      "ci95": [
+        0.0002,
+        0.0057
+      ]
+    },
+    "documentsWithRedactAnnotations": 0
+  },
+  "leaks": {
+    "leakingDocuments": {
+      "k": 0,
+      "n": 996,
+      "rate": 0,
+      "ci95": [
+        0,
+        0.0038
+      ]
+    },
+    "leakingAmongDocumentsWithRedactions": {
+      "k": 0,
+      "n": 1,
+      "rate": 0,
+      "ci95": [
+        0,
+        0.7935
+      ]
+    },
+    "leakingAmongBoxCandidates": {
+      "k": 0,
+      "n": 14,
+      "rate": 0,
+      "ci95": [
+        0,
+        0.2153
+      ]
+    },
+    "leakingDocumentsWithoutBoxCandidates": 0,
+    "findings": 0,
+    "hiddenChars": 0,
+    "hiddenCharsShareDigits": null,
+    "hiddenCharsShareLetters": null,
+    "findingsByHiddenChars": {
+      "1-3": 0,
+      "4-10": 0,
+      "11-30": 0,
+      "31-100": 0,
+      "101+": 0
+    },
+    "byKind": {
+      "box-over-text": {
+        "documents": 0,
+        "findings": 0,
+        "hiddenChars": 0
+      },
+      "image-over-text": {
+        "documents": 0,
+        "findings": 0,
+        "hiddenChars": 0
+      },
+      "annotation-over-text": {
+        "documents": 0,
+        "findings": 0,
+        "hiddenChars": 0
+      },
+      "unapplied-redaction": {
+        "documents": 0,
+        "findings": 0,
+        "hiddenChars": 0
+      },
+      "invisible-text-on-dark": {
+        "documents": 0,
+        "findings": 0,
+        "hiddenChars": 0
+      },
+      "text-matches-dark-background": {
+        "documents": 0,
+        "findings": 0,
+        "hiddenChars": 0
+      }
+    },
+    "anyFindingAtAll": 9
+  },
+  "byCourtType": {
+    "appellate": {
+      "documents": 59,
+      "boxCandidates": 0,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "bankruptcy": {
+      "documents": 418,
+      "boxCandidates": 12,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "district": {
+      "documents": 519,
+      "boxCandidates": 2,
+      "blackBoxRedactions": 1,
+      "leaking": 0
+    }
+  },
+  "byCreationYear": {
+    "2010-2014": {
+      "documents": 219,
+      "boxCandidates": 0,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "2015-2019": {
+      "documents": 142,
+      "boxCandidates": 7,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "2020-2022": {
+      "documents": 55,
+      "boxCandidates": 1,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "2023-2026": {
+      "documents": 67,
+      "boxCandidates": 5,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "before 2010": {
+      "documents": 435,
+      "boxCandidates": 1,
+      "blackBoxRedactions": 1,
+      "leaking": 0
+    },
+    "unknown": {
+      "documents": 78,
+      "boxCandidates": 0,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    }
+  },
+  "byProducer": {
+    "Adobe Acrobat / Distiller / PDF Library": {
+      "documents": 366,
+      "boxCandidates": 2,
+      "blackBoxRedactions": 1,
+      "leaking": 0
+    },
+    "Ghostscript": {
+      "documents": 9,
+      "boxCandidates": 1,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "Microsoft Word / Office": {
+      "documents": 143,
+      "boxCandidates": 0,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "Nitro": {
+      "documents": 1,
+      "boxCandidates": 0,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "Nuance / Kofax / Tungsten Power PDF": {
+      "documents": 4,
+      "boxCandidates": 0,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "WordPerfect": {
+      "documents": 110,
+      "boxCandidates": 0,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "iText": {
+      "documents": 159,
+      "boxCandidates": 9,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "macOS (Quartz)": {
+      "documents": 2,
+      "boxCandidates": 0,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "other": {
+      "documents": 163,
+      "boxCandidates": 2,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    },
+    "unknown": {
+      "documents": 39,
+      "boxCandidates": 0,
+      "blackBoxRedactions": 0,
+      "leaking": 0
+    }
+  }
+}

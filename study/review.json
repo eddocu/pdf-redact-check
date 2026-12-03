@@ -1,0 +1,21 @@
+{
+  "about": "Eye review of every filing the box rule flags, from the contact sheets of `node study/inspect.mjs --boxes`. Keys are positions in the seeded sample (0-based), which name a filing only together with the private manifest. Verdicts: redaction = a black box where text was removed; form = a printed form's heading tab or bar; graphics = a logo or drawing.",
+  "seed": 20261204,
+  "n": 1000,
+  "verdicts": {
+    "138": "form",
+    "240": "form",
+    "243": "form",
+    "249": "form",
+    "331": "form",
+    "338": "form",
+    "345": "form",
+    "401": "form",
+    "448": "form",
+    "484": "form",
+    "527": "graphics",
+    "566": "form",
+    "918": "form",
+    "969": "redaction"
+  }
+}

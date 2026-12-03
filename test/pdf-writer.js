@@ -1,5 +1,6 @@
-// A tiny PDF writer for hand-made test fixtures. No dependencies, no compression:
-// every fixture stays readable in a text editor, so a reviewer can see exactly what it contains.
+// A tiny PDF writer for hand-made test fixtures. No dependencies, no compression of its own: page content
+// stays readable in a text editor, so a reviewer can see exactly what each fixture draws. (A caller may pass
+// an image already compressed, with its /Filter in the dict.)
 
 export class PdfWriter {
   constructor() {
