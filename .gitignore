@@ -1,0 +1,5 @@
+node_modules/
+# The study's download cache and per-document results stay on the machine that ran it.
+study/cache/
+study/private/
+.DS_Store

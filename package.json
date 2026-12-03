@@ -1,0 +1,19 @@
+{
+  "name": "pdf-redact-check",
+  "version": "0.1.0",
+  "description": "Find text that is still extractable under black boxes and redaction marks in PDFs.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "pdf-redact-check": "bin/pdf-redact-check.js" },
+  "exports": { ".": "./src/index.js", "./detect": "./src/detect.js" },
+  "files": ["bin", "src", "README.md", "LICENSE"],
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "test": "node --test test/",
+    "fixtures": "node test/make-fixtures.js"
+  },
+  "keywords": ["pdf", "redaction", "security", "privacy", "ci", "cli"],
+  "dependencies": {
+    "pdfjs-dist": "6.5.438"
+  }
+}
