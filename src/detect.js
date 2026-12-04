@@ -51,8 +51,11 @@ export const KIND_DESCRIPTIONS = Object.freeze({
 });
 
 export const DEFAULT_OPTIONS = Object.freeze({
-  /** Report a finding only if it hides at least this many non-space characters. */
-  minChars: 1,
+  /**
+   * Report a finding only if it hides at least this many non-space characters. Below 4, real filings mostly
+   * show a stray dot or letter at a scan's dark edge, and redacted words, names and numbers are longer.
+   */
+  minChars: 4,
   /** Share of a glyph's sample points that must be hidden. */
   coverage: 0.9,
   /** Luma (0..1) at or below which a colour counts as dark. */
@@ -330,6 +333,10 @@ function isRectangle(subpaths) {
 function freshState(ctm = IDENTITY) {
   return {
     ctm, fill: [0, 0, 0], stroke: [0, 0, 0], fillAlpha: 1, strokeAlpha: 1, blendOk: true, smask: false,
+    // What enclosing transparency groups do to everything drawn inside them: their opacity, and whether they
+    // reach the page as drawn (normal blend, no soft mask, not a soft mask's own shape). Content inside a
+    // group starts again at full opacity, so its own `ca` cannot undo the group's.
+    groupAlpha: 1, groupOk: true,
     lineWidth: 1, clip: [], clipUnknown: false, annot: null,
     font: null, fontSize: 0, fontDirection: 1, charSpacing: 0, wordSpacing: 0, hScale: 1, leading: 0, rise: 0,
     mode: 0, textMatrix: null, x: 0, y: 0, lineX: 0, lineY: 0, textClip: false,
@@ -407,7 +414,9 @@ export async function analyzePage(page, options = {}) {
   let pendingClip = null;
 
   const visible = () => ocStack[ocStack.length - 1];
-  const canRecord = () => visible() && !st.clipUnknown && !st.smask && st.blendOk;
+  const canRecord = () => visible() && !st.clipUnknown && !st.smask && st.blendOk && st.groupOk;
+  const fillOpacity = () => st.fillAlpha * st.groupAlpha;
+  const strokeOpacity = () => st.strokeAlpha * st.groupAlpha;
 
   const addItem = (item) => {
     item.seq = ++seq;
@@ -420,7 +429,7 @@ export async function analyzePage(page, options = {}) {
   const paintPath = (fn, subpaths) => {
     if (CLOSE_OPS.has(fn) && subpaths.length) subpaths[subpaths.length - 1].closed = true;
     if (subpaths.length && canRecord()) {
-      if (FILL_OPS.has(fn) && st.fill && st.fillAlpha >= 0.95) {
+      if (FILL_OPS.has(fn) && st.fill && fillOpacity() >= 0.95) {
         const polys = subpaths.map((s) => s.pts).filter((p) => p.length >= 6);
         if (polys.length) {
           const bbox = [Infinity, Infinity, -Infinity, -Infinity];
@@ -430,7 +439,7 @@ export async function analyzePage(page, options = {}) {
           }
         }
       }
-      if (STROKE_OPS.has(fn) && st.stroke && st.strokeAlpha >= 0.95) {
+      if (STROKE_OPS.has(fn) && st.stroke && strokeOpacity() >= 0.95) {
         const hw = (st.lineWidth * scaleOf(st.ctm)) / 2;
         if (hw >= 0.75) {
           const segs = subpaths.map((s) => (s.closed ? [...s.pts, s.pts[0], s.pts[1]] : s.pts)).filter((p) => p.length >= 4);
@@ -457,7 +466,7 @@ export async function analyzePage(page, options = {}) {
   };
 
   const addImage = (m, img, isMask) => {
-    if (!canRecord() || st.fillAlpha < 0.95) return;
+    if (!canRecord() || fillOpacity() < 0.95) return;
     const inv = invert(m);
     if (!inv) return;
     const poly = unitSquare(m);
@@ -479,7 +488,7 @@ export async function analyzePage(page, options = {}) {
     const m = st.textMatrix ? mul(st.ctm, st.textMatrix) : st.ctm;
     const em = fontSize * Math.hypot(m[2], m[3]); // glyph height in page units
     const modeFill = st.mode & 3;
-    const invisible = modeFill === 3 || (modeFill === 1 ? st.strokeAlpha : st.fillAlpha) < 0.1;
+    const invisible = modeFill === 3 || (modeFill === 1 ? strokeOpacity() : fillOpacity()) < 0.1;
     const color = invisible ? null : modeFill === 1 ? st.stroke : st.fill;
     if (st.mode >= 4) st.textClip = true;
     let x = 0;
@@ -647,7 +656,19 @@ export async function analyzePage(page, options = {}) {
         break;
       }
       case OPS.paintFormXObjectEnd: if (stack.length) st = stack.pop(); break;
-      case OPS.beginGroup: stack.push(st); st = { ...st }; if (args[0]?.smask || args[0]?.hasSoftMask) st.smask = true; break;
+      case OPS.beginGroup: {
+        // The group is drawn as one picture with the current opacity, blend mode and soft mask; inside it
+        // those start fresh. A group that is a soft mask's shape (`smask`) is never painted at all.
+        const g = args[0] ?? {};
+        stack.push(st);
+        st = {
+          ...st,
+          groupAlpha: st.groupAlpha * st.fillAlpha,
+          groupOk: st.groupOk && st.blendOk && !st.smask && !g.smask && !g.hasSoftMask,
+          fillAlpha: 1, strokeAlpha: 1, blendOk: true, smask: false,
+        };
+        break;
+      }
       case OPS.endGroup: if (stack.length) st = stack.pop(); break;
 
       case OPS.beginAnnotation: {
@@ -691,7 +712,7 @@ export async function analyzePage(page, options = {}) {
         break;
       }
       case OPS.paintSolidColorImageMask: {
-        if (canRecord() && st.fill && st.fillAlpha >= 0.95) {
+        if (canRecord() && st.fill && fillOpacity() >= 0.95) {
           const poly = unitSquare(st.ctm);
           const bbox = bboxOf(poly);
           if (bbox[2] - bbox[0] >= 0.5 && bbox[3] - bbox[1] >= 0.5) {

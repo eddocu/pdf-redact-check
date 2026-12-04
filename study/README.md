@@ -39,7 +39,9 @@ listing and PDF is cached by URL in `study/cache/`, and the sample is drawn from
 - **Checking the checker**: every finding was looked at the same way (`inspect.mjs`). An earlier version of
   the tool flagged 10 filings here; all 10 were a scan's OCR layer over bold type, handwriting, a barcode,
   punched holes, a margin rule or a dark photo, and the tool now holds pictures to a solid-dark test (the clean
-  fixtures cover bold type, a barcode and a dark photo).
+  fixtures cover bold type, a barcode and a dark photo). One more, found later: a court seal drawn faintly (19%
+  opacity) through a transparency group, whose inner content said "fully opaque"; groups now carry their
+  opacity and soft mask to what they contain (clean fixtures for both).
 - **Politeness**: one request a second, an honest user agent, robots.txt honoured, every response cached so
   nothing is fetched twice. The full run made 2,106 requests.
 

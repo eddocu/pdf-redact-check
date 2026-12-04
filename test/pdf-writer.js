@@ -47,7 +47,7 @@ export class PdfWriter {
  * Build a document from page specs:
  *   { content: string, resources?: string, annots?: string[] (dict bodies), rotate?: number, size?: [w, h] }
  * Fonts F1 (Helvetica) and F2 (Courier) are always available; `xobjects` adds named XObjects:
- *   { name: { dict, data } }.
+ *   { name: { dict, data } }. In `resources`, `@Name` stands for a reference to XObject Name (e.g. a soft mask's /G).
  */
 export function buildPdf(pages, { xobjects = {}, hiddenLayer = false } = {}) {
   const w = new PdfWriter();
@@ -57,10 +57,11 @@ export function buildPdf(pages, { xobjects = {}, hiddenLayer = false } = {}) {
   const f2 = w.add("<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>");
   // An optional-content layer that is switched off: content marked /OC /Off must not count.
   const ocg = hiddenLayer ? w.add("<< /Type /OCG /Name (Hidden layer) >>") : null;
-  const xo = Object.entries(xobjects).map(([name, { dict, data }]) => `/${name} ${w.stream(dict, data)} 0 R`);
+  const nums = Object.fromEntries(Object.entries(xobjects).map(([name, { dict, data }]) => [name, w.stream(dict, data)]));
+  const xo = Object.entries(nums).map(([name, num]) => `/${name} ${num} 0 R`);
   const resources = (extra = "") =>
     `<< /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> ${xo.length ? `/XObject << ${xo.join(" ")} >>` : ""} ` +
-    `${ocg ? `/Properties << /Off ${ocg} 0 R >>` : ""} ${extra} >>`;
+    `${ocg ? `/Properties << /Off ${ocg} 0 R >>` : ""} ${extra.replace(/@(\w+)/g, (_, n) => `${nums[n]} 0 R`)} >>`;
   const kids = pages.map((p) => {
     const [pw, ph] = p.size ?? [612, 792];
     const content = w.stream("", p.content);

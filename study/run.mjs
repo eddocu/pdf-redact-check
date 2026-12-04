@@ -225,7 +225,8 @@ async function analyze(bytes) {
     try {
       info = (await doc.getMetadata()).info;
     } catch { /* no metadata */ }
-    const r = await analyzeDocument(doc, { includeText: true, maxPages: CONFIG.maxPages });
+    // minChars 1: the study counts every finding, then applies its own LEAK_MIN_CHARS below.
+    const r = await analyzeDocument(doc, { includeText: true, maxPages: CONFIG.maxPages, minChars: 1 });
     const findings = r.findings.map((f) => {
       const chars = [...(f.text ?? "")].filter((c) => c.trim());
       const reduced = {

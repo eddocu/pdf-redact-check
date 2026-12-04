@@ -56,6 +56,17 @@ const CLEAN_XOBJECTS = {
   ScanBarcode: fineScan((x) => ((x - 72) % 8 < 6 ? 0 : 1)),
   // A dark, grainy photo.
   Photo: fineScan(() => 0.02 + 0.26 * noise()),
+  // A transparency group whose own content says "fully opaque": the group as a whole is drawn at the
+  // opacity of the place it is used (20% below), the way a faint court seal is.
+  FmFaint: {
+    dict: "/Type /XObject /Subtype /Form /BBox [0 0 612 792] /Group << /S /Transparency >> /Resources << /ExtGState << /G1 << /ca 1 /CA 1 >> >> >>",
+    data: "/G1 gs 0 g 136 695 126 18 re f",
+  },
+  // A soft mask's shape: drawn only to decide where something else shows, never painted on the page.
+  MaskShape: {
+    dict: "/Type /XObject /Subtype /Form /BBox [0 0 612 792] /Group << /S /Transparency /CS /DeviceGray >> /Resources << /ExtGState << /GN << /SMask /None >> >> >>",
+    data: "/GN gs 1 g 0 0 612 792 re f 0 g 136 695 126 18 re f",
+  },
 };
 
 const XOBJECTS = {
@@ -64,6 +75,7 @@ const XOBJECTS = {
   Blk: { dict: "/Type /XObject /Subtype /Image /Width 4 /Height 4 /ColorSpace /DeviceRGB /BitsPerComponent 8", data: "\x00".repeat(48) },
   Msk: { dict: "/Type /XObject /Subtype /Image /Width 16 /Height 4 /ImageMask true /BitsPerComponent 1", data: "\x00".repeat(8) },
   Fm1: { dict: "/Type /XObject /Subtype /Form /BBox [0 0 200 100]", data: "0 g 0 0 126 18 re f" },
+  FmGroup: { dict: "/Type /XObject /Subtype /Form /BBox [0 0 612 792] /Group << /S /Transparency >>", data: "0 g 136 695 126 18 re f" },
 };
 
 const squareAnnot = (fill) => (w) => {
@@ -126,6 +138,12 @@ export const LEAKS = [
     expect: { kind: "box-over-text", chars: 16 },
   },
   {
+    name: "leak-group",
+    about: "a black box inside a transparency group drawn fully opaque",
+    page: { content: LABEL + SECRET + "/FmGroup Do\n" + AFTER },
+    expect: { kind: "box-over-text", chars: 16 },
+  },
+  {
     name: "leak-ocr-scan",
     about: "a scan blacked out in the image, with an invisible OCR text layer still holding the words",
     page: {
@@ -148,6 +166,12 @@ export const CLEAN = [
   { about: "a scan of bold type with its invisible OCR layer over the letters", content: "q 400 0 0 40 72 690 cm /ScanBold Do Q\n" + text(72, 700, "Account:", { mode: 3 }) + text(140, 700, SECRET_TEXT, { mode: 3 }) },
   { about: "a scanned barcode with its invisible OCR layer over the bars", content: "q 400 0 0 40 72 690 cm /ScanBarcode Do Q\n" + text(140, 700, SECRET_TEXT, { mode: 3 }) },
   { about: "a dark photo laid over a line of text", content: LABEL + SECRET + "q 400 0 0 40 72 690 cm /Photo Do Q\n" },
+  { about: "a black box inside a group drawn at 20% opacity, whose own content says fully opaque", content: LABEL + SECRET + "q /GS1 gs /FmFaint Do Q\n", resources: "/ExtGState << /GS1 << /ca 0.2 /CA 0.2 >> >>" },
+  {
+    about: "a soft mask whose shape is a black box over the text; the mask is never painted itself",
+    content: LABEL + SECRET + "q /SM gs 0.85 g 72 600 300 40 re f Q\n",
+    resources: "/ExtGState << /SM << /SMask << /Type /Mask /S /Luminosity /G @MaskShape >> >> >>",
+  },
 ];
 
 export const leakPdf = (fixture) => buildPdf([fixture.page], { xobjects: XOBJECTS });

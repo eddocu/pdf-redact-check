@@ -17,7 +17,8 @@ Options:
   --json             Print one JSON report on stdout
   --show-text        Include the hidden text in the output. Off by default:
                      CI logs are often public, and printing a leak publishes it.
-  --min-chars <n>    Ignore findings that hide fewer than n characters (default 1)
+  --min-chars <n>    Ignore findings that hide fewer than n characters (default 4;
+                     1 shows every stray character)
   --any-color        Also report text under light (e.g. white) boxes
   --password <pw>    Password for encrypted PDFs
   --max-pages <n>    Check at most n pages per file
@@ -34,7 +35,7 @@ Exit codes:
 `;
 
 function parseArgs(argv) {
-  const o = { files: [], json: false, showText: false, minChars: 1, anyColor: false, password: undefined, maxPages: Infinity, quiet: false };
+  const o = { files: [], json: false, showText: false, minChars: 4, anyColor: false, password: undefined, maxPages: Infinity, quiet: false };
   const num = (flag, v) => {
     const n = Number(v);
     if (!Number.isInteger(n) || n < 1) throw new Error(`${flag} needs a positive whole number`);

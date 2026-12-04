@@ -88,6 +88,13 @@ test("minChars drops short findings", async () => {
   assert.deepEqual(r.findings, []);
 });
 
+test("by default a finding needs 4 characters; minChars 1 shows shorter ones", async () => {
+  const pdf = (s) => buildPdf([{ content: text(140, 700, s) + box(136, 695, 40, 18) }]);
+  assert.deepEqual((await checkPdf(pdf("123"))).findings, []);
+  assert.equal((await checkPdf(pdf("1234"))).findings[0]?.chars, 4);
+  assert.equal((await checkPdf(pdf("123"), { minChars: 1 })).findings[0]?.chars, 3);
+});
+
 test("anyColor also reports text under light boxes", async () => {
   const r = await checkPdf(cleanPdf(), { anyColor: true });
   const kinds = r.findings.map((f) => `${f.page}:${f.kind}`).sort();

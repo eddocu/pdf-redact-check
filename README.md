@@ -53,7 +53,7 @@ Options:
 ```
 --json             Print one JSON report on stdout
 --show-text        Include the hidden text in the output (off by default)
---min-chars <n>    Ignore findings that hide fewer than n characters (default 1)
+--min-chars <n>    Ignore findings that hide fewer than n characters (default 4; 1 shows every stray character)
 --any-color        Also report text under light (e.g. white) boxes
 --password <pw>    Password for encrypted PDFs
 --max-pages <n>    Check at most n pages per file
@@ -132,8 +132,10 @@ for (const f of findings) console.log(f.page, f.kind, f.chars, f.bbox);
 - Text that only looks redacted: characters replaced with `X` or `█` are real redactions, and the
   original is gone.
 
-A box that is drawn over text on purpose (a dark design element over a background word) will be reported;
-use `--min-chars` to skip very short findings.
+- Hidden text shorter than 4 characters, by default. On ordinary scans a lone dot or letter at a dark edge
+  is common, while redacted names, words and numbers are longer; `--min-chars 1` reports everything.
+
+A box that is drawn over text on purpose (a dark design element over a background word) will be reported.
 
 ## Fixing a leak
 
