@@ -149,12 +149,13 @@ detector, for people who would rather not open a terminal.
 
 ```sh
 npm install
-npm test             # the detector and the CLI against hand-made fixtures
-npm run fixtures     # write the fixtures to test/fixtures/ to open them in a viewer
+npm test             # the detector and the CLI against hand-made and real-software fixtures
+npm run fixtures     # write the hand-made fixtures to test/fixtures/ to open them in a viewer
 ```
 
-Every fixture is written by `test/pdf-writer.js` as plain, uncompressed PDF, so you can read exactly
-what each one contains in a text editor.
+The hand-made fixtures are written by `test/pdf-writer.js` as plain PDF, so you can read exactly what each
+one contains in a text editor. `test/real/` holds PDFs made the way people make them: pages printed to PDF by
+Chrome (`test/real/print.sh`, from the HTML next to them) and one encrypted by macOS.
 
 ## Credits
 

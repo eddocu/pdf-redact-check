@@ -119,6 +119,7 @@ async function main() {
       files = await expand(target);
     } catch (e) {
       reports.push({ file: target, ok: false, error: e.code === "ENOENT" ? "no such file or directory" : e.message, findings: [] });
+      if (!opts.json) printHuman(reports.at(-1), opts);
       continue;
     }
     for (const file of files) {

@@ -344,6 +344,34 @@ const OK_BLEND = new Set(["source-over", "normal", "Normal", "multiply", "Multip
  * Analyse one pdf.js page proxy.
  * @returns {Promise<{findings: object[], stats: object}>}
  */
+/** How long to wait for one font or picture the worker has not sent yet; a missing one is then treated as unknown. */
+const OBJECT_WAIT_MS = 2000;
+const OBJECT_OPS = new Set([OPS.setFont, OPS.paintImageXObject, OPS.paintImageXObjectRepeat, OPS.paintImageMaskXObject, OPS.paintImageMaskXObjectRepeat]);
+
+/**
+ * Waits until the fonts and pictures the operator list names have arrived. pdf.js v6 sends them before the
+ * operator list resolves; v4 may not (its operator list can resolve first), and reading a picture that has
+ * not arrived would make a black picture over text look unknown instead of dark.
+ */
+async function objectsArrived(page, fnArray, argsArray) {
+  const ids = new Set();
+  for (let i = 0; i < fnArray.length; i++) {
+    if (!OBJECT_OPS.has(fnArray[i])) continue;
+    const ref = argsArray[i]?.[0];
+    const id = typeof ref === "string" ? ref : typeof ref?.data === "string" ? ref.data : null;
+    if (id) ids.add(id);
+  }
+  await Promise.all([...ids].map((id) => new Promise((resolve) => {
+    const timer = setTimeout(resolve, OBJECT_WAIT_MS);
+    const done = () => { clearTimeout(timer); resolve(); };
+    try {
+      (id.startsWith("g_") ? page.commonObjs : page.objs).get(id, done);
+    } catch {
+      done();
+    }
+  })));
+}
+
 export async function analyzePage(page, options = {}) {
   const opt = { ...DEFAULT_OPTIONS, ...options };
   const pageNumber = page.pageNumber ?? page._pageIndex + 1;
@@ -528,6 +556,7 @@ export async function analyzePage(page, options = {}) {
   };
 
   const { fnArray, argsArray } = opList;
+  await objectsArrived(page, fnArray, argsArray);
   for (let i = 0; i < fnArray.length; i++) {
     const fn = fnArray[i];
     const args = argsArray[i];

@@ -41,7 +41,9 @@ test("--show-text prints the hidden text", () => {
 
 test("exit 2 when a file cannot be read and nothing leaks", () => {
   assert.equal(run([broken]).status, 2);
-  assert.equal(run([path.join(dir, "missing.pdf")]).status, 2);
+  const missing = run([path.join(dir, "missing.pdf")]);
+  assert.equal(missing.status, 2);
+  assert.match(missing.stdout, /missing\.pdf: error: no such file or directory/);
   assert.equal(run([clean, broken]).status, 2);
 });
 
@@ -74,4 +76,16 @@ test("directories are searched recursively, and stdin works", () => {
   assert.equal(JSON.parse(r.stdout).files.length, 1);
   const s = run(["-"], leakPdf(LEAKS[0]));
   assert.equal(s.status, 1);
+});
+
+test("encrypted files: exit 2 without or with a wrong password, checked with the right one", () => {
+  // test/real/leak-encrypted.pdf: leak-div-over-text.pdf saved by macOS PDFKit with user password "open-sesame".
+  const file = fileURLToPath(new URL("real/leak-encrypted.pdf", import.meta.url));
+  const none = run([file]);
+  assert.equal(none.status, 2);
+  assert.match(none.stdout, /encrypted: pass --password/);
+  const wrong = run(["--password", "wrong", file]);
+  assert.equal(wrong.status, 2);
+  assert.match(wrong.stdout, /wrong password/);
+  assert.equal(run(["--password", "open-sesame", file]).status, 1);
 });
