@@ -39,9 +39,21 @@ count. Pictures are held to a stricter test: a picture hides a character only wh
 dark over the character's whole cell, so OCR text over bold scanned type, a barcode or a dark photo does not
 count. Each finding gives the page, the kind, how many characters are hidden and where.
 
+## Install
+
+With Homebrew (macOS and Linux; it brings Node along):
+
+```sh
+brew install yeargun/tap/pdf-redact-check
+pdf-redact-check --help
+```
+
+Or without installing, with Node 22.13 or later: `npx github:eddocu/pdf-redact-check --help` (it is not on the npm
+registry yet, so `npx` runs it straight from this repository).
+
 ## Use
 
-It is not on the npm registry yet, so `npx` runs it straight from this repository (Node 22.13 or later).
+The examples use `npx`; with Homebrew, type `pdf-redact-check` in place of `npx github:eddocu/pdf-redact-check`.
 
 ```sh
 npx github:eddocu/pdf-redact-check file.pdf other.pdf          # files
