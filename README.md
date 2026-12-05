@@ -8,7 +8,7 @@ corporate reports have leaked this way for twenty years. `pdf-redact-check` find
 file goes out.
 
 ```console
-$ npx pdf-redact-check filing.pdf
+$ npx github:eddocu/pdf-redact-check filing.pdf
 filing.pdf: HIDDEN TEXT: 2 findings, 41 characters
   p.3    box-over-text                    29 chars  text drawn under a dark box; black box at x 140-257, y 498-510
   p.7    unapplied-redaction              12 chars  text under a redaction mark that was never applied; redaction mark at x 72-151, y 300-312
@@ -41,11 +41,13 @@ count. Each finding gives the page, the kind, how many characters are hidden and
 
 ## Use
 
+It is not on the npm registry yet, so `npx` runs it straight from this repository (Node 22.13 or later).
+
 ```sh
-npx pdf-redact-check file.pdf other.pdf          # files
-npx pdf-redact-check exports/                    # every .pdf under a folder
-cat file.pdf | npx pdf-redact-check -            # stdin
-npx pdf-redact-check --json exports/ > report.json
+npx github:eddocu/pdf-redact-check file.pdf other.pdf          # files
+npx github:eddocu/pdf-redact-check exports/                    # every .pdf under a folder
+cat file.pdf | npx github:eddocu/pdf-redact-check -            # stdin
+npx github:eddocu/pdf-redact-check --json exports/ > report.json
 ```
 
 Options:
@@ -82,10 +84,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npx pdf-redact-check@0.1 --quiet public/
+      - run: npx -y github:eddocu/pdf-redact-check --quiet public/
 ```
 
 ### As a library
+
+`npm install github:eddocu/pdf-redact-check`, then:
 
 ```js
 import { checkPdf } from "pdf-redact-check";
